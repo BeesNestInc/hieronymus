@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+        with:
+          # ai/manifest-engine（submodule）を展開する。無いとイメージに
+          # hooks.js が入らず起動直後に落ちる（CI側と同旨）
+          submodules: recursive
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

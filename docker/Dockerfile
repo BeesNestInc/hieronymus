@@ -16,6 +16,10 @@ WORKDIR /app/hieronymus
 
 COPY --chown=node:node . .
 
+# ai/manifest-engine はgit submodule。未初期化のままビルドすると
+# hooks.js が欠けた壊れたイメージが出来上がるため、ここで落とす
+RUN test -f ai/manifest-engine/hooks.js || { echo "ai/manifest-engine/hooks.js missing (submodule not initialized?)"; exit 1; }
+
 RUN npm install
 RUN npm run build
 RUN npm run build-ssr
