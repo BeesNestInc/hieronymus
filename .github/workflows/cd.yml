@@ -1,6 +1,12 @@
 name: Create docker images
 
-on: [create]
+on:
+  # `create` だけだとGitHub UI/APIで作ったタグしか発火せず、
+  # `git push` したタグでは動かないため push(tags) も併記する
+  push:
+    tags:
+      - 'v*'
+  create:
 
 permissions:
   contents: read
