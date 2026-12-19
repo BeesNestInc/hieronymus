@@ -3,11 +3,20 @@ import parseAccounts from '../libs/parse_accounts.js';
 import {ensureSystemAccounts} from '../libs/ensure-system-accounts.js';
 import {getCompanyInfo, putCompanyInfo} from '../libs/utils.js';
 
-const createInitialAccount = async (term, companyClass, t) => {
+export const createInitialAccount = async (term, companyClass, t) => {
   const now = new Date();
   let accountClasses = [];
   const values = parseAccounts(term, companyClass);
+  const existingAccountClasses = await models.AccountClass.findAll({ transaction: t });
+  const existingClassKeys = new Set(
+    existingAccountClasses.map((ac) => `${ac.field}:${ac.adding}`)
+  );
   values.accountClasses.forEach((account_class) => {
+    const classKey = `${account_class.field}:${account_class.adding}`;
+    if (existingClassKeys.has(classKey)) {
+      return;
+    }
+    existingClassKeys.add(classKey);
     accountClasses.push({
       major: account_class.major,
       middle: account_class.middle,
@@ -18,38 +27,55 @@ const createInitialAccount = async (term, companyClass, t) => {
       updatedAt: now
     });
   });
-  await models.AccountClass.bulkCreate(accountClasses,{ transaction: t });
-  accountClasses = await models.AccountClass.findAll({transaction: t });
+  if (accountClasses.length > 0) {
+    await models.AccountClass.bulkCreate(accountClasses, { transaction: t });
+  }
+  accountClasses = await models.AccountClass.findAll({ transaction: t });
   for ( let i = 0; i < values.accounts.length; i ++ ) {
     let account = values.accounts[i];
-    let account_class = await models.AccountClass.findOne({
+    let account_rec = await models.Account.findOne({
       where: {
-        field: account.field,
-        adding: account.adding
+        accountCode: account.account_code
       },
-      transaction: t 
+      transaction: t
     });
-    let account_rec = await models.Account.create({
-      name: account.name,
-      key: account.key,
-      accountClassId: account_class.id,
-      accountCode: account.account_code,
-      taxClass: account.tax_class,
-      subAccountCount: account.sub_account_count,
-      createdAt: now,
-      updatedAt: now
-    },{ transaction: t });
+    if (!account_rec) {
+      let account_class = await models.AccountClass.findOne({
+        where: {
+          field: account.field,
+          adding: account.adding
+        },
+        transaction: t
+      });
+      account_rec = await models.Account.create({
+        name: account.name,
+        key: account.key,
+        accountClassId: account_class.id,
+        accountCode: account.account_code,
+        taxClass: account.tax_class,
+        subAccountCount: account.sub_account_count,
+        createdAt: now,
+        updatedAt: now
+      },{ transaction: t });
+    }
     account.rec_id = account_rec.id;
   }
   for ( let i = 0; i < values.accounts.length; i ++ ) {
     let account = values.accounts[i];
-    await models.AccountRemaining.create({
-      accountId: account.rec_id,
-      term: account.term,
-      debit: 0,
-      credit: 0,
-      balance: 0
-    },{ transaction: t });
+    await models.AccountRemaining.findOrCreate({
+      where: {
+        accountId: account.rec_id,
+        term: account.term
+      },
+      defaults: {
+        accountId: account.rec_id,
+        term: account.term,
+        debit: 0,
+        credit: 0,
+        balance: 0
+      },
+      transaction: t
+    });
   }
   if	( values.subAccounts )	{
     for ( let i = 0; i < values.subAccounts.length; i ++ ) {
