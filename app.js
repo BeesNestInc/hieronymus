@@ -20,6 +20,7 @@ import cookieParser from 'cookie-parser';
 import homeRouter from './routes/home.js';
 import formsRouter from './routes/forms.js';
 import {is_authenticated} from './libs/user.js';
+import {proxyAuth} from './libs/proxy-auth.js';
 import models from './models/index.js';
 import { getCompanyInfo } from './libs/utils.js';
 
@@ -60,6 +61,8 @@ app.use(session({
 }));
 app.use(passport.initialize());
 app.use(passport.session());
+// Trusted reverse-proxy SSO (disabled unless PROXY_AUTH_HEADER is configured).
+app.use(proxyAuth);
 
 app.set('views', './views');
 

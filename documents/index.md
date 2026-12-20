@@ -38,6 +38,7 @@ Hieronymusは、中小企業、スタートアップ、個人事業主の皆様�
 * [インストール](install.md)
   * [ソースコードからインストール](install.md#from_source)
   * [Dockerを使用したインストール](install.md#from_docker)
+  * [リバースプロキシ認証（シングルサインオン）](install.md#proxy_auth)
 * [ユーザの登録](user.md)
 * [運用環境の設定](initial.md)
   * [初期セットアップ](initial.md#intial)
