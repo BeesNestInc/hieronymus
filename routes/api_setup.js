@@ -3,12 +3,21 @@ import parseAccounts from '../libs/parse_accounts.js';
 import {ensureSystemAccounts} from '../libs/ensure-system-accounts.js';
 import {getCompanyInfo, putCompanyInfo} from '../libs/utils.js';
 
-const createInitialAccount = async (term, companyClass, t) => {
+export const createInitialAccount = async (term, companyClass, t) => {
   const now = new Date();
-  let accountClasses = [];
   const values = parseAccounts(term, companyClass);
-  values.accountClasses.forEach((account_class) => {
-    accountClasses.push({
+
+  // 起動時マイグレーションがシステム科目（出金仮/入金仮）を先に作っている。
+  // accounts.csv にも同じ科目が含まれるため、既存の分類・科目は作り直さず
+  // 再利用する（新規DBの初期セットアップがunique制約で失敗するのを防ぐ）。
+  const existingClasses = await models.AccountClass.findAll({transaction: t});
+  const classKeys = new Set(existingClasses.map((c) => `${c.field}:${c.adding}`));
+  const missingClasses = [];
+  for (const account_class of values.accountClasses) {
+    const key = `${account_class.field}:${account_class.adding}`;
+    if (classKeys.has(key)) continue;
+    classKeys.add(key);
+    missingClasses.push({
       major: account_class.major,
       middle: account_class.middle,
       minor: account_class.minor,
@@ -17,39 +26,51 @@ const createInitialAccount = async (term, companyClass, t) => {
       createdAt: now,
       updatedAt: now
     });
-  });
-  await models.AccountClass.bulkCreate(accountClasses,{ transaction: t });
-  accountClasses = await models.AccountClass.findAll({transaction: t });
+  }
+  if (missingClasses.length > 0) {
+    await models.AccountClass.bulkCreate(missingClasses,{ transaction: t });
+  }
+
   for ( let i = 0; i < values.accounts.length; i ++ ) {
     let account = values.accounts[i];
-    let account_class = await models.AccountClass.findOne({
-      where: {
-        field: account.field,
-        adding: account.adding
-      },
-      transaction: t 
+    let account_rec = await models.Account.findOne({
+      where: { accountCode: account.account_code },
+      transaction: t
     });
-    let account_rec = await models.Account.create({
-      name: account.name,
-      key: account.key,
-      accountClassId: account_class.id,
-      accountCode: account.account_code,
-      taxClass: account.tax_class,
-      subAccountCount: account.sub_account_count,
-      createdAt: now,
-      updatedAt: now
-    },{ transaction: t });
+    if ( !account_rec ) {
+      let account_class = await models.AccountClass.findOne({
+        where: {
+          field: account.field,
+          adding: account.adding
+        },
+        transaction: t
+      });
+      account_rec = await models.Account.create({
+        name: account.name,
+        key: account.key,
+        accountClassId: account_class.id,
+        accountCode: account.account_code,
+        taxClass: account.tax_class,
+        subAccountCount: account.sub_account_count,
+        createdAt: now,
+        updatedAt: now
+      },{ transaction: t });
+    }
     account.rec_id = account_rec.id;
   }
   for ( let i = 0; i < values.accounts.length; i ++ ) {
     let account = values.accounts[i];
-    await models.AccountRemaining.create({
-      accountId: account.rec_id,
-      term: account.term,
-      debit: 0,
-      credit: 0,
-      balance: 0
-    },{ transaction: t });
+    await models.AccountRemaining.findOrCreate({
+      where: { accountId: account.rec_id, term: account.term },
+      defaults: {
+        accountId: account.rec_id,
+        term: account.term,
+        debit: 0,
+        credit: 0,
+        balance: 0
+      },
+      transaction: t
+    });
   }
   if	( values.subAccounts )	{
     for ( let i = 0; i < values.subAccounts.length; i ++ ) {
@@ -59,20 +80,36 @@ const createInitialAccount = async (term, companyClass, t) => {
           accountCode: sub_account.account_code,
         },
         transaction: t });
-      let sub_account_rec = await models.SubAccount.create({
-        name: sub_account.name,
-        key: sub_account.key,
-        accountId: account.id,
-        subAccountCode: sub_account.sub_account_code,
-        taxClass: sub_account.tax_class
-      },{ transaction: t });
-      await models.SubAccountRemaining.create({
-        subAccountId: sub_account_rec.id,
-        term: sub_account.term,
-        debit: 0,
-        credit: 0,
-        balance: 0
-      },{ transaction: t });
+      let sub_account_rec = await models.SubAccount.findOne({
+        where: {
+          accountId: account.id,
+          subAccountCode: sub_account.sub_account_code
+        },
+        transaction: t
+      });
+      if ( !sub_account_rec ) {
+        sub_account_rec = await models.SubAccount.create({
+          name: sub_account.name,
+          key: sub_account.key,
+          accountId: account.id,
+          subAccountCode: sub_account.sub_account_code,
+          taxClass: sub_account.tax_class
+        },{ transaction: t });
+      }
+      await models.SubAccountRemaining.findOrCreate({
+        where: {
+          subAccountId: sub_account_rec.id,
+          term: sub_account.term
+        },
+        defaults: {
+          subAccountId: sub_account_rec.id,
+          term: sub_account.term,
+          debit: 0,
+          credit: 0,
+          balance: 0
+        },
+        transaction: t
+      });
     }
   }
 }
