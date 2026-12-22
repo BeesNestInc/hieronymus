@@ -1,6 +1,6 @@
 {
 	"name": "kaikei",
-	"version": "3.0.3",
+	"version": "3.0.4",
 	"description": "",
 	"main": "index.js",
 	"type": "module",
@@ -11,8 +11,9 @@
 		"watch": "vite build -w",
 		"watch-ssr": "vite build -w --config vite.config.ssr.js",
 		"prepublishOnly": "npm test",
-		"start-dev": "APP_NAME='hieronymus-dev' node ./bin/www",
-		"start": "NODE_ENV='production' node ./bin/www"
+		"dev": "cross-env APP_NAME=hieronymus-dev node --watch ./bin/www",
+		"start-dev": "cross-env APP_NAME=hieronymus-dev node ./bin/www",
+		"start": "cross-env NODE_ENV=production node ./bin/www"
 	},
 	"author": "ogochan@beesnest-inc.com",
 	"license": "AGPL-3.0-or-later",
@@ -38,6 +39,7 @@
 		"chart.js": "^4.4.4",
 		"codemirror": "^6.0.1",
 		"connect-multiparty": "^2.2.0",
+		"connect-pg-simple": "^10.0.0",
 		"cookie-parser": "^1.4.5",
 		"cors": "^2.8.5",
 		"dotenv": "^16.5.0",
@@ -78,7 +80,6 @@
 		"prismjs": "^1.29.0",
 		"sequelize": "^6.6.2",
 		"sequelize-cli": "^6.2.0",
-		"session-file-store": "^1.5.0",
 		"sortable": "^2.0.0",
 		"sortablejs": "^1.15.6",
 		"sprightly": "^1.0.3",
@@ -98,6 +99,7 @@
 	},
 	"devDependencies": {
 		"chai": "^4.2.0",
+		"cross-env": "^10.1.0",
 		"css-loader": "^5.2.4",
 		"esbuild": "^0.23.1",
 		"esm": "^3.2.25",

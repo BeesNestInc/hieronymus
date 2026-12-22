@@ -18,13 +18,24 @@ import initializeFinancialStatement from '../libs/init-financial-statement.js';
 import myCompany from '../libs/my-company.js';
 
 const __dirname = import.meta.dirname;
+const COMPANY_NOT_FOUND = '自社の会社情報が未登録です。先に会社情報を登録してください。';
+
+const findCompanyOr404 = async (res) => {
+  const company = await myCompany();
+  if ( !company ) {
+    res.status(404).json({ error: COMPANY_NOT_FOUND });
+    return null;
+  }
+  return company;
+};
 
 router.get('/explanatory_journal/:term', is_authenticated, async (req, res, next) => {
 	if (( req.session.user.accounting ) ||
     	( req.session.user.fiscalBrowsing )) {
     if  ( req.query.format === 'pdf' )  {
       try {
-        const company = await myCompany();
+        const company = await findCompanyOr404(res);
+        if ( !company ) return;
         const {fy, dates} = await initializeExplanatoryJournal(req.params.term);
         const pdf = await print('explanatory-journal', {
           fy: fy,
@@ -53,7 +64,8 @@ router.get('/general_ledger/:term', is_authenticated, async (req, res, next) => 
         ( req.session.user.fiscalBrowsing )) {
     if  ( req.query.format === 'pdf' )  {
       try {
-        const company = await myCompany();
+        const company = await findCompanyOr404(res);
+        if ( !company ) return;
         const {fy, accountPages, ledgerPages} = await initializeGeneralLedger(req.params.term);
         const pdf = await print('general-ledger', {
           fy: fy,
@@ -83,7 +95,8 @@ router.get('/subsidiary_ledger/:term', is_authenticated, async (req, res, next) 
         ( req.session.user.fiscalBrowsing )) {
     if  ( req.query.format === 'pdf' )  {
       try {
-        const company = await myCompany();
+        const company = await findCompanyOr404(res);
+        if ( !company ) return;
         const {fy, ledgerPages} = await initializeSubsidiaryLedger(req.params.term);
         const pdf = await print('subsidiary-ledger', {
           fy: fy,
@@ -112,7 +125,8 @@ router.get('/trial_balance/:term', is_authenticated, async (req, res, next) => {
       ( req.session.user.fiscalBrowsing )) {
     if  ( req.query.format === 'pdf' )  {
       try {
-        const company = await myCompany();
+        const company = await findCompanyOr404(res);
+        if ( !company ) return;
         const {fy, assetPages, liabilitiesAndCapitalPages, incomeStatementPages} = await initializeTrialBalance(req.params.term);
         const pdf = await print('trial-balance', {
           fy: fy,
@@ -153,7 +167,8 @@ router.get('/financial_statement/:term', is_authenticated, async (req, res, next
       ( req.session.user.fiscalBrowsing )) {
     if  ( req.query.format === 'pdf' )  {
       try {
-        const company = await myCompany();
+        const company = await findCompanyOr404(res);
+        if ( !company ) return;
         const {fy, bsLines, plOut, sgaPage, asset, liabilities, networth, sgaSum} = await initializeFinancialStatement(req.params.term);
         const pdf = await print('financial-statement', {
           fy: fy,
@@ -193,7 +208,8 @@ router.get('/transaction/:form/:id', is_authenticated, async (req, res, next) =>
   } else
   if  ( req.query.format === 'pdf' )  {
     try {
-    const company = await myCompany();
+    const company = await findCompanyOr404(res);
+    if ( !company ) return;
     const transaction = await models.TransactionDocument.findByPk(req.params.id, {
       include: [
         {

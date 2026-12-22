@@ -27,9 +27,11 @@ _passport.use(new Local({
           user: values
         });
       }).catch((e) => {
-        console.log('login error', e);
+        if ( e ) {
+          console.log('login error', e.message);
+        }
         return done(null, false, {
-          message: 'fail'
+          message: e?.message || 'ユーザー名またはパスワードが違います。'
         });
       });
     });
@@ -73,11 +75,11 @@ export	const	auth_user = (name, password) => {
           done(user);
         } else {
           //console.log("auth fail");
-          fail(user);
+          fail(new Error('ユーザー名またはパスワードが違います。'));
         }
       } else {
         //console.log("user none");
-        fail(null);
+        fail(new Error('ユーザー名またはパスワードが違います。'));
       }
     });
   });

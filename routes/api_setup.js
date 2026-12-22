@@ -129,10 +129,9 @@ export const setup = async (req, res, next) => {
       // システム都合の科目（出金仮1900000/入金仮3900000）。accounts.csv は
       // 触らず、「なかったらINSERT」で初期設定に組み込む
       await ensureSystemAccounts({ transaction: t });
-      getCompanyInfo().then(async (company) => {
-        company.roundingMethod = req.body.roundingMethod;
-        await putCompanyInfo(company);
-      })
+      const company = await getCompanyInfo();
+      company.roundingMethod = req.body.roundingMethod;
+      await putCompanyInfo(company);
       await t.commit();
       req.session.term = req.body.term;
       req.session.save();

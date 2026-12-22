@@ -244,32 +244,33 @@ export default {
       if (error) {
         return next(error);
       }
-      if (( !user ) ||
-          (( user.user.deauthorizedAt !== null ) &&
-           ( user.user.deauthorizedAt < new Date() )) ) {
-        //console.log('user not found');
-        res.json({
+      if (!user) {
+        return res.json({
           result: 'NG',
-          message: `user ${user.user_name} not found`
-        });
-      } else {
-        req.login(user, (error, next) => {
-          console.log('/login user', user);
-          console.log("error", error);
-          if (error) {
-            //console.log("error");
-            res.json({
-              result: 'NG',
-              message: `user ${user.user_name} not found`
-            });
-          } else {
-            req.session.user = user.user;
-            res.json({
-              result: 'OK'
-            });
-          }
+          message: info?.message || 'ユーザー名またはパスワードが違います。'
         });
       }
+      if (( user.user.deauthorizedAt !== null ) &&
+          ( user.user.deauthorizedAt < new Date() )) {
+        return res.json({
+          result: 'NG',
+          message: 'このユーザーは無効化されています。'
+        });
+      }
+      req.login(user, (error) => {
+        console.log('/login user', user);
+        console.log("error", error);
+        if (error) {
+          return res.json({
+            result: 'NG',
+            message: 'ログイン処理に失敗しました。'
+          });
+        }
+        req.session.user = user.user;
+        res.json({
+          result: 'OK'
+        });
+      });
     })(req, res, next);
   }
 }

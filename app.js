@@ -3,8 +3,7 @@ const app = express();
 import axios from 'axios';
 
 import session from 'express-session';
-import fileStore from 'session-file-store';
-const FileStore = fileStore(session);
+import pgSession from 'connect-pg-simple';
 import passport from 'passport';
 import multipart from 'connect-multiparty';
 
@@ -12,6 +11,7 @@ import cors from 'cors';
 import sprightly from 'sprightly';
 import ejs from 'ejs';
 import path from 'path';
+import fs from 'fs';
 
 import apiRouter from './routes/api.js';
 import {lintRoutes} from './libs/permission.js';
@@ -29,6 +29,10 @@ import env from './config/env.js';
 global.env = env;
 
 const __dirname = import.meta.dirname;
+const dbEnv = process.env.NODE_ENV || 'development';
+const dbConfig = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'config/config.json'), 'utf-8')
+)[dbEnv] || {};
 
 // SSRのためにローカルにaxiosを向けるため
 axios.defaults.baseURL = `http://localhost:${global.env.port}`;
@@ -47,10 +51,17 @@ app.use(session({
   resave: true,
   saveUninitialized: false,
   name: env.appName,					    //	ここの名前は起動するnode.js毎にユニークにする
-  store: new FileStore({
-    ttl: global.env.session_ttl,	//	default 3600(s)
-    reapInterval: global.env.session_ttl,
-    path: global.env.session_path	//	default path
+  store: new (pgSession(session))({
+    conObject: {
+      host: dbConfig.host,
+      port: dbConfig.port || 5432,
+      database: dbConfig.database,
+      user: dbConfig.username,
+      password: dbConfig.password
+    },
+    tableName: 'session',
+    ttl: global.env.session_ttl,	//	default 1week(s)
+    createTableIfMissing: true
   }),
 
   cookie: {
@@ -187,7 +198,11 @@ app.use((err, req, res, next) => {
         method: req.method,
         headers: req.headers
     });
-    
+
+    if ( res.headersSent ) {
+        return next(err);
+    }
+
     if ( req.originalUrl.startsWith('/api/') ) {
         res.status(500).json({
             code: -500,

@@ -589,11 +589,10 @@ const openVouchers = (event) => {
     vouchers = undefined;
   } else {
     vouchers = [];
-    axios.get(`/api/voucher`, {
-      params: {
-        date: dateStr(slip.year, slip.month, slip.day)
-      }
-    }).then((result) => {
+    const params = slip.day
+      ? { date: dateStr(slip.year, slip.month, slip.day) }
+      : { month: `${slip.year}-${slip.month}` };
+    axios.get(`/api/voucher`, { params }).then((result) => {
       vouchers = result.data.vouchers;
     })
   }
