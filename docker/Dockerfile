@@ -40,6 +40,9 @@ WORKDIR /app/hieronymus
 
 # ビルド成果物のみコピー（node_modules含む）
 COPY --from=builder --chown=node:node /app/hieronymus /app/hieronymus
+# WORKDIRをrootで作っているため、トップディレクトリ自体の所有者もnodeに揃える
+# （runtime/ 配下を起動時に作れずEACCESになるのを防ぐ）
+RUN chown node:node /app/hieronymus
 
 # Playwright依存（Chromiumのみ）インストール。
 # CDNからのダウンロードが稀に失敗するためリトライする
