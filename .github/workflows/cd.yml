@@ -8,6 +8,12 @@ on:
       - 'v*'
   create:
 
+# git pushしたタグでは push と create の両方が発火して二重ビルドになる。
+# 同じタグの実行を1本に絞る（後発が先行をキャンセルする）
+concurrency:
+  group: create-docker-images-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   packages: write 

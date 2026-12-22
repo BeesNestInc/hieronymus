@@ -34,17 +34,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
-# Playwright依存（Chromiumのみ）インストール
-RUN npx playwright install chromium --with-deps
-
-# アプリ実行ユーザーの設定
-USER node
+# Playwrightのブラウザは共有パスに1回だけ入れる（root/nodeで二重取得しない）
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 WORKDIR /app/hieronymus
 
 # ビルド成果物のみコピー（node_modules含む）
 COPY --from=builder --chown=node:node /app/hieronymus /app/hieronymus
 
-RUN npx playwright install chromium
+# Playwright依存（Chromiumのみ）インストール。
+# CDNからのダウンロードが稀に失敗するためリトライする
+RUN npx playwright install-deps chromium
+RUN for i in 1 2 3 4 5; do \
+      if npx playwright install chromium; then exit 0; fi; \
+      echo "playwright chromium download failed (attempt $i/5), retrying..."; \
+      sleep 10; \
+    done; exit 1
 
 # エントリポイント
 COPY --chown=node:node docker/entrypoint.sh /usr/local/bin/entrypoint.sh
